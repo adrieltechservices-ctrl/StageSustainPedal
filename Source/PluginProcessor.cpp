@@ -98,11 +98,12 @@ std::vector<HidDeviceInfo> StageSustainAudioProcessor::getAvailableHidDevices() 
         if (deviceSet != nullptr)
         {
             const CFIndex count = CFSetGetCount (deviceSet);
-            std::vector<IOHIDDeviceRef> devices (static_cast<size_t> (count));
-            CFSetGetValues (deviceSet, reinterpret_cast<const void**> (devices.data()));
+            std::vector<const void*> devices (static_cast<size_t> (count));
+            CFSetGetValues (deviceSet, devices.data());
 
-            for (IOHIDDeviceRef dev : devices)
+            for (const void* rawPtr : devices)
             {
+                auto dev = reinterpret_cast<IOHIDDeviceRef> (const_cast<void*> (rawPtr));
                 if (dev == nullptr) continue;
 
                 CFStringRef prodRef = static_cast<CFStringRef> (IOHIDDeviceGetProperty (dev, CFSTR (kIOHIDProductKey)));
@@ -224,11 +225,12 @@ void StageSustainAudioProcessor::attachSelectedMacHidDevice()
         return;
 
     const CFIndex count = CFSetGetCount (deviceSet);
-    std::vector<IOHIDDeviceRef> devices (static_cast<size_t> (count));
-    CFSetGetValues (deviceSet, reinterpret_cast<const void**> (devices.data()));
+    std::vector<const void*> devices (static_cast<size_t> (count));
+    CFSetGetValues (deviceSet, devices.data());
 
-    for (IOHIDDeviceRef dev : devices)
+    for (const void* rawPtr : devices)
     {
+        auto dev = reinterpret_cast<IOHIDDeviceRef> (const_cast<void*> (rawPtr));
         if (dev == nullptr) continue;
 
         CFNumberRef vidRef = static_cast<CFNumberRef> (IOHIDDeviceGetProperty (dev, CFSTR (kIOHIDVendorIDKey)));

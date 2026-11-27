@@ -1,0 +1,53 @@
+name: Build Windows Plugin
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC developer environment
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Configure CMake (Release x64)
+        shell: pwsh
+        run: |
+          cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3 and Standalone targets
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Package Windows artifacts
+        shell: pwsh
+        run: |
+          $outDir = "windows-artifacts"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          Get-ChildItem -Path "build" -Recurse -Filter "*.vst3" -Directory | ForEach-Object {
+            Copy-Item $_.FullName -Destination (Join-Path $outDir $_.Name) -Recurse -Force
+          }
+
+          Get-ChildItem -Path "build" -Recurse -Filter "*.exe" | ForEach-Object {
+            if ($_.Name -notmatch "cmake|ctest|vcpkg") {
+              Copy-Item $_.FullName -Destination (Join-Path $outDir $_.Name) -Force
+            }
+          }
+
+          Compress-Archive -Path "$outDir\*" -DestinationPath "StageSustainPedal-Windows.zip" -Force
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StageSustainPedal-Windows
+          path: StageSustainPedal-Windows.zip
