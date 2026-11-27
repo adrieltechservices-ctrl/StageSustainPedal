@@ -1,0 +1,35 @@
+name: Build macOS AU & VST3
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: |
+          cmake -B build -G Xcode -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build AU and VST3
+        run: |
+          cmake --build build --config Release --target StageSustainPedal_AU StageSustainPedal_VST3
+
+      - name: Package Plugins
+        run: |
+          mkdir -p dist
+          cp -R build/StageSustainPedal_artefacts/Release/AU/Stage\ Sustain\ Pedal.component dist/
+          cp -R build/StageSustainPedal_artefacts/Release/VST3/Stage\ Sustain\ Pedal.vst3 dist/
+          cd dist && zip -r ../StageSustainPedal-macOS.zip .
+
+      - name: Upload macOS Plugin Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StageSustainPedal-macOS
+          path: StageSustainPedal-macOS.zip

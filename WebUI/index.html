@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stage Sustain Pedal</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Top Status Bar -->
+  <div class="hud">
+    <div class="hud-left">
+      <div class="pill">
+        <span class="dot connected" id="statusDot"></span>
+        <span id="statusText">DAW MIDI THRU</span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <span class="state-badge" id="pedalState">PEDAL: UP</span>
+      <span class="cc-readout" id="ccText">CC64: 0</span>
+    </div>
+  </div>
+
+  <!-- Pure HTML/CSS/SVG Hardware Pedal -->
+  <div class="stage">
+    <div class="pedal-unit" id="pedal">
+      <div class="floor-shadow"></div>
+
+      <div class="housing">
+        <div class="housing-top">
+          <span class="led" id="led"></span>
+          <div class="housing-well"></div>
+        </div>
+        <div class="housing-base">
+          <div class="base-recess"></div>
+        </div>
+      </div>
+
+      <div class="spoon-cast-shadow" id="spoonShadow"></div>
+
+      <div class="spoon-hinge" id="spoonPivot">
+        <svg class="spoon-svg" viewBox="0 0 120 220" width="120" height="220" aria-hidden="true">
+          <defs>
+            <linearGradient id="chromeMain" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#343941" />
+              <stop offset="12%" stop-color="#9aa4b2" />
+              <stop offset="25%" stop-color="#f8fafc" />
+              <stop offset="37%" stop-color="#6e7682" />
+              <stop offset="52%" stop-color="#cbd5e1" />
+              <stop offset="68%" stop-color="#ffffff" />
+              <stop offset="85%" stop-color="#8d97a5" />
+              <stop offset="100%" stop-color="#2b3038" />
+            </linearGradient>
+
+            <linearGradient id="chromeShade" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.48" />
+              <stop offset="35%" stop-color="#ffffff" stop-opacity="0.06" />
+              <stop offset="72%" stop-color="#000000" stop-opacity="0.14" />
+              <stop offset="100%" stop-color="#000000" stop-opacity="0.44" />
+            </linearGradient>
+
+            <linearGradient id="glintGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+              <stop offset="40%" stop-color="#ffffff" stop-opacity="0.62" />
+              <stop offset="56%" stop-color="#ffffff" stop-opacity="0.14" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+
+          <path
+            d="M 38 6
+               C 38 2, 82 2, 82 6
+               L 85 88
+               C 87 114, 108 132, 108 164
+               C 108 196, 86 214, 60 214
+               C 34 214, 12 196, 12 164
+               C 12 132, 33 114, 35 88 Z"
+            fill="url(#chromeMain)"
+            stroke="#111316"
+            stroke-width="2"
+          />
+
+          <path
+            d="M 38 6
+               C 38 2, 82 2, 82 6
+               L 85 88
+               C 87 114, 108 132, 108 164
+               C 108 196, 86 214, 60 214
+               C 34 214, 12 196, 12 164
+               C 12 132, 33 114, 35 88 Z"
+            fill="url(#chromeShade)"
+          />
+
+          <path
+            d="M 41 10
+               L 79 10
+               L 81.5 90
+               C 83.5 116, 103 133, 103 164
+               C 103 192, 83 209, 60 209
+               C 37 209, 17 192, 17 164
+               C 17 133, 36.5 116, 38.5 90 Z"
+            fill="none"
+            stroke="rgba(255,255,255,0.58)"
+            stroke-width="1.2"
+          />
+
+          <g id="spoonGlintGroup">
+            <path
+              d="M 44 12 L 76 12 L 78 92 C 80 118, 98 135, 98 164 C 98 188, 80 204, 60 204 C 40 204, 22 188, 22 164 C 22 135, 40 118, 42 92 Z"
+              fill="url(#glintGrad)"
+            />
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hardware & Routing Controls -->
+  <div class="deck">
+    <div class="routing-grid">
+      <div class="field">
+        <label for="kbSelect">HID Keyboard Input</label>
+        <select id="kbSelect">
+          <option value="window">Window Focus (Spacebar)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="midiSelect">MIDI Output / Bus</label>
+        <select id="midiSelect">
+          <option value="daw_thru">DAW MIDI FX Out (Ch 1)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="connect-btn" id="connectBtn" onclick="connectSystem()">CONNECT</button>
+      <button class="icon-btn" onclick="refreshDevices()" title="Rescan USB & MIDI Devices">↻</button>
+      <button id="latchBtn" onclick="toggleLatch()">Latch: OFF</button>
+      <button id="polBtn" onclick="togglePolarity()" title="Switch Normally Open / Normally Closed">Pol: NO</button>
+      <button onclick="panicReset()" title="Send CC64 = 0 and clear latch">Reset</button>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
