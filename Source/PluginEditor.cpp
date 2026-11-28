@@ -8,9 +8,9 @@ StageSustainAudioProcessorEditor::StageSustainAudioProcessorEditor (StageSustain
     juce::WebBrowserComponent::Options options;
 
    #if JUCE_MAC
-    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::wkWebView);
+    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::WkWebView);
    #elif JUCE_WINDOWS
-    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::webview2);
+    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::WebView2);
    #endif
 
     options = options
