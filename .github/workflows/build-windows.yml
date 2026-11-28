@@ -18,6 +18,17 @@ jobs:
       - name: Setup MSVC developer environment
         uses: microsoft/setup-msbuild@v2
 
+      - name: Install WebView2 NuGet package
+        shell: pwsh
+        run: |
+          $packageDir = Join-Path $env:RUNNER_TEMP 'webview2-nuget'
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          $nupkgName = 'microsoft.web.webview2.1.0.1901.177.nupkg'
+          $nupkgUrl = 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.1901.177/microsoft.web.webview2.1.0.1901.177.nupkg'
+          Invoke-WebRequest -Uri $nupkgUrl -OutFile (Join-Path $packageDir $nupkgName)
+          Expand-Archive -Path (Join-Path $packageDir $nupkgName) -DestinationPath $packageDir -Force
+          echo "JUCE_WEBVIEW2_PACKAGE_LOCATION=$packageDir" >> $env:GITHUB_ENV
+
       - name: Configure CMake (Release x64)
         shell: pwsh
         run: |
