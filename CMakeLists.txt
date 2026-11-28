@@ -33,6 +33,7 @@ juce_add_plugin(StageSustainPedal
     FORMATS AU VST3 Standalone
     PRODUCT_NAME "Stage Sustain Pedal"
     AU_MAIN_TYPE kAudioUnitType_MIDIProcessor
+    NEEDS_WEBVIEW2 TRUE
 )
 
 juce_add_binary_data(StageSustainWebUI

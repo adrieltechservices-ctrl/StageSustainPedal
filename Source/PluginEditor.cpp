@@ -8,9 +8,11 @@ StageSustainAudioProcessorEditor::StageSustainAudioProcessorEditor (StageSustain
     juce::WebBrowserComponent::Options options;
 
    #if JUCE_MAC
-    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::WkWebView);
+    // JUCE 8: WebKit (WKWebView) is the default backend on Apple platforms,
+    // so no explicit backend selection is required here.
    #elif JUCE_WINDOWS
-    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::WebView2);
+    // JUCE 8: use the Chromium-based WebView2 backend on Windows.
+    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::webview2);
    #endif
 
     options = options
