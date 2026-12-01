@@ -50,7 +50,17 @@ public:
 
     // UI <-> Processor Bridge
     void setSustainFromUI (int ccValue);
+    void setPolarityInverted (bool isInverted) noexcept { polarityInverted.store (isInverted); }
+    void setLatched (bool isLatched) noexcept { latched.store (isLatched); }
+
     int getCurrentCCValue() const noexcept { return currentCCValue.load(); }
+    bool isPolarityInverted() const noexcept { return polarityInverted.load(); }
+    bool isLatched() const noexcept { return latched.load(); }
+    bool isHardwarePedalDown() const noexcept { return lastHardwareSpaceDown; }
+    const juce::String& getSelectedHidId() const noexcept { return selectedHidId; }
+    const juce::String& getSelectedMidiOutId() const noexcept { return selectedMidiOutId; }
+    const juce::String& getStatusState() const noexcept { return lastStatusState; }
+    const juce::String& getStatusMessage() const noexcept { return lastStatusMessage; }
 
     std::vector<HidDeviceInfo> getAvailableHidDevices() const;
     juce::Array<juce::MidiDeviceInfo> getAvailableMidiOutputs() const;
@@ -67,14 +77,20 @@ private:
     void timerCallback() override;
     void openExternalMidiOutput (const juce::String& midiOutputId);
     void sendExternalCC64 (int value);
+    void updateStatus (const juce::String& state, const juce::String& message);
 
     std::atomic<int> currentCCValue { 0 };
     std::atomic<int> pendingCCValue { -1 };
+    std::atomic<bool> polarityInverted { false };
+    std::atomic<bool> latched { false };
 
     juce::String selectedHidId { "window" };
     juce::String selectedMidiOutId { "daw_thru" };
+    juce::String lastStatusState { "connected" };
+    juce::String lastStatusMessage { "DAW MIDI THRU" };
     bool hidConnected = false;
     bool hidReconnectPending = false;
+    bool hidPermissionDenied = false;
     bool lastHardwareSpaceDown = false;
 
     std::unique_ptr<juce::MidiOutput> externalMidiOut;

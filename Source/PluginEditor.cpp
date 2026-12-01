@@ -20,6 +20,10 @@ StageSustainAudioProcessorEditor::StageSustainAudioProcessorEditor (StageSustain
         .withResourceProvider ([this] (const auto& url) { return getResource (url); })
         .withEventListener ("sustainChanged", [this] (const juce::var& payload)
         {
+            if (payload.hasProperty ("inverted"))
+                audioProcessor.setPolarityInverted (static_cast<bool> (payload["inverted"]));
+            if (payload.hasProperty ("latched"))
+                audioProcessor.setLatched (static_cast<bool> (payload["latched"]));
             if (payload.hasProperty ("value"))
                 audioProcessor.setSustainFromUI (static_cast<int> (payload["value"]));
         })
@@ -156,8 +160,20 @@ void StageSustainAudioProcessorEditor::pushDeviceListsToWebUI()
         midiArray.add (juce::var (obj));
     }
 
+    auto* stateObj = new juce::DynamicObject();
+    stateObj->setProperty ("hidId", audioProcessor.getSelectedHidId());
+    stateObj->setProperty ("midiOutId", audioProcessor.getSelectedMidiOutId());
+    stateObj->setProperty ("ccValue", audioProcessor.getCurrentCCValue());
+    stateObj->setProperty ("inverted", audioProcessor.isPolarityInverted());
+    stateObj->setProperty ("latched", audioProcessor.isLatched());
+    stateObj->setProperty ("hardwareDown", audioProcessor.isHardwarePedalDown());
+    stateObj->setProperty ("statusState", audioProcessor.getStatusState());
+    stateObj->setProperty ("statusMessage", audioProcessor.getStatusMessage());
+
     auto js = "window.updateDeviceLists("
               + juce::JSON::toString (juce::var (hidArray)) + ", "
-              + juce::JSON::toString (juce::var (midiArray)) + ");";
+              + juce::JSON::toString (juce::var (midiArray)) + ");"
+              + "window.syncHostState("
+              + juce::JSON::toString (juce::var (stateObj)) + ");";
     webView->evaluateJavascript (js);
 }

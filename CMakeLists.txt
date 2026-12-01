@@ -33,6 +33,17 @@ juce_add_plugin(StageSustainPedal
     FORMATS AU VST3 Standalone
     PRODUCT_NAME "Stage Sustain Pedal"
     AU_MAIN_TYPE kAudioUnitType_MIDIProcessor
+    VST3_CATEGORIES Fx Tools
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/icon.png"
+    PLIST_TO_MERGE [[
+        <plist version="1.0">
+          <dict>
+            <key>NSInputMonitoringUsageDescription</key>
+            <string>Stage Sustain Pedal reads connected USB HID floor pedals and keyboards to trigger MIDI sustain (CC64).</string>
+          </dict>
+        </plist>
+    ]]
     NEEDS_WEBVIEW2 TRUE
 )
 
@@ -71,6 +82,17 @@ target_link_libraries(StageSustainPedal
 )
 
 if(APPLE)
+    if(TARGET StageSustainPedal_AU)
+        set_target_properties(StageSustainPedal_AU PROPERTIES
+            XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.adrieltech.stagesustainpedal.au"
+        )
+    endif()
+    if(TARGET StageSustainPedal_VST3)
+        set_target_properties(StageSustainPedal_VST3 PROPERTIES
+            XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.adrieltech.stagesustainpedal.vst3"
+        )
+    endif()
+
     target_link_libraries(StageSustainPedal
         PRIVATE
             "-framework IOKit"

@@ -27,7 +27,33 @@ jobs:
           cp -R build/StageSustainPedal_artefacts/Release/AU/Stage\ Sustain\ Pedal.component dist/
           cp -R build/StageSustainPedal_artefacts/Release/VST3/Stage\ Sustain\ Pedal.vst3 dist/
           cp -R build/StageSustainPedal_artefacts/Release/Standalone/Stage\ Sustain\ Pedal.app dist/
-          cd dist && zip -r ../StageSustainPedal-macOS.zip .
+
+          # Assign distinct CFBundleIdentifiers per bundle format
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.adrieltech.stagesustainpedal.au" "dist/Stage Sustain Pedal.component/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.adrieltech.stagesustainpedal.vst3" "dist/Stage Sustain Pedal.vst3/Contents/Info.plist"
+
+          # Strip trailing commas from VST3 moduleinfo.json so strict JSON parsers succeed
+          python3 - <<'EOF'
+          import json, re
+          p = "dist/Stage Sustain Pedal.vst3/Contents/Resources/moduleinfo.json"
+          with open(p, "r", encoding="utf-8") as f:
+              text = f.read()
+          cleaned = re.sub(r",(\s*[}\]])", r"\1", text)
+          json.loads(cleaned)
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(cleaned)
+          EOF
+
+          # Re-sign cleanly (removes Xcode get-task-allow debug entitlement and reseals updated Info.plist/Resources)
+          codesign --force --deep --sign - "dist/Stage Sustain Pedal.app"
+          codesign --force --deep --sign - "dist/Stage Sustain Pedal.component"
+          codesign --force --deep --sign - "dist/Stage Sustain Pedal.vst3"
+
+          codesign --verify --deep --strict "dist/Stage Sustain Pedal.app"
+          codesign --verify --deep --strict "dist/Stage Sustain Pedal.component"
+          codesign --verify --deep --strict "dist/Stage Sustain Pedal.vst3"
+
+          cd dist && zip -ry ../StageSustainPedal-macOS.zip .
 
       - name: Upload macOS Plugin Artifact
         uses: actions/upload-artifact@v4

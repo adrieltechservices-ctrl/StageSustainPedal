@@ -132,6 +132,14 @@ std::vector<HidDeviceInfo> StageSustainAudioProcessor::getAvailableHidDevices() 
     return list;
 }
 
+void StageSustainAudioProcessor::updateStatus (const juce::String& state, const juce::String& message)
+{
+    lastStatusState = state;
+    lastStatusMessage = message;
+    if (onStatusChanged)
+        onStatusChanged (state, message);
+}
+
 void StageSustainAudioProcessor::connectDevices (const juce::String& hidDeviceId, const juce::String& midiOutputId)
 {
     selectedHidId = hidDeviceId;
@@ -141,16 +149,15 @@ void StageSustainAudioProcessor::connectDevices (const juce::String& hidDeviceId
     {
         hidConnected = false;
         hidReconnectPending = false;
-        if (onStatusChanged)
-            onStatusChanged ("connected", "DAW MIDI THRU");
+        lastHardwareSpaceDown = false;
+        updateStatus ("connected", "DAW MIDI THRU");
         return;
     }
 
 #if JUCE_MAC
     attachSelectedMacHidDevice();
 #else
-    if (onStatusChanged)
-        onStatusChanged ("connected", "DAW MIDI THRU");
+    updateStatus ("connected", "DAW MIDI THRU");
 #endif
 }
 
@@ -197,7 +204,9 @@ void StageSustainAudioProcessor::initMacHidManager()
     IOHIDManagerRegisterDeviceRemovalCallback (hidManager, hidDeviceRemovalCallback, this);
     IOHIDManagerRegisterInputValueCallback (hidManager, hidInputValueCallback, this);
     IOHIDManagerScheduleWithRunLoop (hidManager, CFRunLoopGetMain(), kCFRunLoopDefaultMode);
-    IOHIDManagerOpen (hidManager, kIOHIDOptionsTypeNone);
+
+    const IOReturn openResult = IOHIDManagerOpen (hidManager, kIOHIDOptionsTypeNone);
+    hidPermissionDenied = (openResult == kIOReturnNotPermitted);
 }
 
 void StageSustainAudioProcessor::shutdownMacHidManager()
@@ -209,6 +218,7 @@ void StageSustainAudioProcessor::shutdownMacHidManager()
         CFRelease (hidManager);
         hidManager = nullptr;
         activeHidDevice = nullptr;
+        hidPermissionDenied = false;
     }
 }
 
@@ -220,9 +230,25 @@ void StageSustainAudioProcessor::attachSelectedMacHidDevice()
     if (hidManager == nullptr)
         return;
 
+    if (hidPermissionDenied)
+    {
+        const IOReturn retryResult = IOHIDManagerOpen (hidManager, kIOHIDOptionsTypeNone);
+        hidPermissionDenied = (retryResult == kIOReturnNotPermitted);
+        if (hidPermissionDenied)
+        {
+            hidReconnectPending = true;
+            updateStatus ("warning", "ALLOW INPUT MONITORING");
+            return;
+        }
+    }
+
     CFSetRef deviceSet = IOHIDManagerCopyDevices (hidManager);
     if (deviceSet == nullptr)
+    {
+        hidReconnectPending = true;
+        updateStatus ("warning", "WAITING FOR USB");
         return;
+    }
 
     const CFIndex count = CFSetGetCount (deviceSet);
     std::vector<const void*> devices (static_cast<size_t> (count));
@@ -252,8 +278,7 @@ void StageSustainAudioProcessor::attachSelectedMacHidDevice()
             hidReconnectPending = false;
             lastHardwareSpaceDown = false;
 
-            if (onStatusChanged)
-                onStatusChanged ("connected", "HID CONNECTED");
+            updateStatus ("connected", "HID CONNECTED");
             break;
         }
     }
@@ -263,8 +288,7 @@ void StageSustainAudioProcessor::attachSelectedMacHidDevice()
     if (! hidConnected)
     {
         hidReconnectPending = true;
-        if (onStatusChanged)
-            onStatusChanged ("warning", "WAITING FOR USB");
+        updateStatus ("warning", "WAITING FOR USB");
     }
 }
 
@@ -288,6 +312,14 @@ void StageSustainAudioProcessor::hidInputValueCallback (void* context, IOReturn,
         if (isDown != self->lastHardwareSpaceDown)
         {
             self->lastHardwareSpaceDown = isDown;
+
+            if (! self->latched.load())
+            {
+                const int raw = isDown ? 127 : 0;
+                const int cc = self->polarityInverted.load() ? (127 - raw) : raw;
+                self->setSustainFromUI (cc);
+            }
+
             if (self->onHardwarePedalChanged)
                 self->onHardwarePedalChanged (isDown);
         }
@@ -319,10 +351,10 @@ void StageSustainAudioProcessor::hidDeviceRemovalCallback (void* context, IORetu
         self->lastHardwareSpaceDown = false;
 
         // Immediately release sustain so loose USB slip never hangs notes
+        self->latched.store (false);
         self->setSustainFromUI (0);
 
-        if (self->onStatusChanged)
-            self->onStatusChanged ("warning", "USB SLIP - RECONNECTING");
+        self->updateStatus ("warning", "USB SLIP - RECONNECTING");
     }
 
     if (self->onDeviceListChanged)
@@ -335,6 +367,8 @@ void StageSustainAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
     juce::ValueTree state ("StageSustainState");
     state.setProperty ("hidId", selectedHidId, nullptr);
     state.setProperty ("midiOutId", selectedMidiOutId, nullptr);
+    state.setProperty ("inverted", polarityInverted.load(), nullptr);
+    state.setProperty ("latched", latched.load(), nullptr);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -349,6 +383,13 @@ void StageSustainAudioProcessor::setStateInformation (const void* data, int size
         {
             selectedHidId = state.getProperty ("hidId", "window").toString();
             selectedMidiOutId = state.getProperty ("midiOutId", "daw_thru").toString();
+            polarityInverted.store (static_cast<bool> (state.getProperty ("inverted", false)));
+            latched.store (static_cast<bool> (state.getProperty ("latched", false)));
+
+            const int raw = latched.load() ? 127 : 0;
+            const int cc = polarityInverted.load() ? (127 - raw) : raw;
+            setSustainFromUI (cc);
+
             connectDevices (selectedHidId, selectedMidiOutId);
         }
     }
